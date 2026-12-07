@@ -1,0 +1,2 @@
+# Iftar Surplus Match
+BuildGood Ramadan Global Buildathon, Social Good. Hosts post surplus iftar packs; nearby guests claim 1-4 with first name, get 4-digit pickup code before expiry. Guest-only, area-only location, no payments/chat/accounts. Audience: masjid/community volunteers and students/workers/travellers missing iftar. Visual: LaunchGood plum/amber warmth, Too Good To Go quantity/countdown clarity, ShareTheMeal "1 pack = 1 person's iftar". Mode: Operate with Persuade hero. Assumptions inferred from approved spec (subagent, no interview).
