@@ -106,12 +106,21 @@ export function createApi(openStore) {
         }
         const id = randomUUID()
         const codeStart = randomInt(10_000)
-        return await transact(openStore(), (current, now) => {
-          const { store, code, packsRemaining } = claimPacks(
-            current, claimRoute[1], input, now, id, codeStart, { expectedExpiry, requestKey },
-          )
-          return { store, response: json({ code, packsRemaining }) }
-        })
+        // Blobs reads are eventually consistent here; a just-posted listing
+        // may be briefly invisible, so retry the unavailable case.
+        for (let attempt = 0; ; attempt += 1) {
+          try {
+            return await transact(openStore(), (current, now) => {
+              const { store, code, packsRemaining } = claimPacks(
+                current, claimRoute[1], input, now, id, codeStart, { expectedExpiry, requestKey },
+              )
+              return { store, response: json({ code, packsRemaining }) }
+            })
+          } catch (error) {
+            if (attempt >= 4 || !(error instanceof StoreError) || !error.message.startsWith('This listing is unavailable')) throw error
+            await delay(400 * (attempt + 1))
+          }
+        }
       }
 
       const listingInput = validateListing(input)
@@ -129,9 +138,9 @@ export function createApi(openStore) {
   }
 }
 
-export default createApi(() => getStore({ name: 'iftar', consistency: 'strong' }))
+export default createApi(() => getStore({ name: 'iftar' }))
 
-const apiHandler = createApi(() => getStore({ name: 'iftar', consistency: 'strong' }))
+const apiHandler = createApi(() => getStore({ name: 'iftar' }))
 export async function handler(event) {
   connectLambda(event)
   const url = `https://iftar-surplus-match.netlify.app${event.path}${event.rawQuery ? `?${event.rawQuery}` : ''}`
