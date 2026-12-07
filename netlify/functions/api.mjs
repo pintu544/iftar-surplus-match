@@ -1,6 +1,5 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
-import { connectLambda, getStore } from '@netlify/blobs'
 import {
   addListing, claimPacks, closedListings, emptyStore, liveListings,
   refreshSeeds, StoreError, validateListing,
@@ -138,11 +137,24 @@ export function createApi(openStore) {
   }
 }
 
-export default createApi(() => getStore({ name: 'iftar' }))
+// Lazy import so the Azure server can bundle createApi without Blobs.
+let blobsStore
+async function openBlobs() {
+  const { getStore } = await import('@netlify/blobs')
+  blobsStore ??= getStore({ name: 'iftar' })
+  return blobsStore
+}
 
-const apiHandler = createApi(() => getStore({ name: 'iftar' }))
+export default async function netlifyApi(request) {
+  await openBlobs()
+  return createApi(() => blobsStore)(request)
+}
+
 export async function handler(event) {
+  const { connectLambda } = await import('@netlify/blobs')
   connectLambda(event)
+  await openBlobs()
+  const apiHandler = createApi(() => blobsStore)
   const url = `https://iftar-surplus-match.netlify.app${event.path}${event.rawQuery ? `?${event.rawQuery}` : ''}`
   const request = new Request(url, {
     method: event.httpMethod,
